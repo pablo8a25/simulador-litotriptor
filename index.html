@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simulador del litotriptor HM3 · Pablo Ortiz Ochoa</title>
+<meta name="description" content="Simulador interactivo del reflector elipsoidal del litotriptor Dornier HM3: cómo una elipse concentra la onda de choque en el cálculo renal.">
+<meta name="theme-color" content="#0b3260">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2311457c'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='15' fill='none' stroke='%23eaf3ff' stroke-width='4'/%3E%3Ccircle cx='13' cy='32' r='5' fill='%23ff5d5d'/%3E%3Ccircle cx='51' cy='32' r='5' fill='%23ff5d5d'/%3E%3C/svg%3E">
+<style>body{margin:0}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Barlow:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Plano de ingeniería (blueprint): hoja azul, tinta blanca, marcas de corrección en ámbar y coral.
+     Distribución: plano grande a la izquierda, panel de controles y datos a la derecha. */
+  :root {
+    --fondo: #0b3260;        /* mesa de dibujo */
+    --hoja: #11457c;         /* papel del plano */
+    --tinta: #eaf3ff;        /* líneas y texto principal */
+    --tinta-tenue: #a9c4e2;  /* texto secundario */
+    --regla: rgba(234, 243, 255, 0.24); /* bordes y divisiones */
+    --ambar: #ffc857;        /* rayo incidente / foco de atención */
+    --coral: #ff8a7a;        /* rayo reflejado / avisos */
+    --verde: #7ee0a1;        /* directrices / comprobación correcta */
+    --violeta: #cdb4ff;      /* lado recto */
+    --rojo: #ff5d5d;         /* focos */
+    --f-titulo: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --f-texto: "Barlow", "Segoe UI", system-ui, sans-serif;
+    --f-datos: "IBM Plex Mono", Consolas, ui-monospace, monospace;
+    color-scheme: dark;
+  }
+  html, body { background: var(--fondo); color: var(--tinta); }
+  body {
+    font-family: var(--f-texto);
+    font-size: 15px;
+    line-height: 1.45;
+    background-image:
+      linear-gradient(var(--regla) 1px, transparent 1px),
+      linear-gradient(90deg, var(--regla) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-position: -1px -1px;
+  }
+  .pagina {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding-block: 22px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid;
+    gap: 18px;
+  }
+  .cabecera { display: grid; gap: 4px; background: var(--fondo); padding: 4px 0; }
+  .antetitulo {
+    margin: 0; font-family: var(--f-titulo); font-weight: 500; font-size: 13px;
+    letter-spacing: 0.16em; text-transform: uppercase; color: var(--tinta-tenue);
+  }
+  h1 {
+    margin: 0; font-family: var(--f-titulo); font-weight: 600; font-size: clamp(26px, 3.4vw, 40px);
+    letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.05; text-wrap: balance;
+  }
+  .bajada { margin: 2px 0 0; max-width: 70ch; color: var(--tinta-tenue); }
+
+  .mesa { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 18px; align-items: start; }
+  @media (max-width: 1040px) { .mesa { grid-template-columns: minmax(0, 1fr); } }
+
+  .plano { min-width: 0; border: 1px solid var(--regla); background: var(--hoja); }
+  .plano svg { display: block; width: 100%; height: auto; }
+
+  .panel { min-width: 0; display: grid; gap: 0; border: 1px solid var(--regla); background: var(--hoja); }
+  .bloque { padding: 14px 16px 16px; border-top: 1px solid var(--regla); display: grid; gap: 10px; min-width: 0; }
+  .bloque:first-child { border-top: 0; }
+  .bloque h2 {
+    margin: 0; font-family: var(--f-titulo); font-weight: 600; font-size: 13px;
+    letter-spacing: 0.16em; text-transform: uppercase; color: var(--tinta-tenue);
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  }
+
+  /* Sliders */
+  .control { display: grid; gap: 2px; }
+  .control-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .control label { font-family: var(--f-titulo); font-size: 17px; font-weight: 500; letter-spacing: 0.04em; }
+  .control output { font-family: var(--f-datos); font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ambar); }
+  .control-limites {
+    display: flex; justify-content: space-between; font-family: var(--f-datos);
+    font-size: 11px; color: var(--tinta-tenue);
+  }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 26px;
+    background: transparent; margin: 0; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 2px; background: repeating-linear-gradient(90deg, var(--tinta-tenue) 0 1px, transparent 1px 10%), var(--tinta-tenue);
+    background-size: 100% 2px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px;
+    background: var(--hoja); border: 2px solid var(--tinta); transform: rotate(45deg);
+  }
+  input[type="range"]::-moz-range-track { height: 2px; background: var(--tinta-tenue); }
+  input[type="range"]::-moz-range-thumb {
+    width: 11px; height: 11px; background: var(--hoja); border: 2px solid var(--tinta);
+    border-radius: 0; transform: rotate(45deg);
+  }
+  input[type="range"]:focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px; }
+
+  .botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .boton {
+    font-family: var(--f-titulo); font-size: 15px; font-weight: 600; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--tinta); background: transparent;
+    border: 1.5px solid var(--tinta); padding: 10px 12px; cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .boton:hover { background: var(--tinta); color: var(--hoja); }
+  .boton:focus-visible { outline: 2px solid var(--ambar); outline-offset: 2px; }
+  .mensaje { margin: 0; min-height: 1.2em; font-family: var(--f-datos); font-size: 12px; color: var(--verde); }
+
+  /* Simbología */
+  .simbolos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+  .simbolos li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .simbolos svg { flex: none; }
+
+  /* Elementos */
+  .elementos { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0; }
+  .elementos dt { font-size: 13.5px; color: var(--tinta-tenue); }
+  .elementos dt b { font-weight: 500; color: var(--tinta); font-family: var(--f-datos); font-size: 12.5px; }
+  .elementos dd { margin: 0; text-align: right; font-family: var(--f-datos); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .elementos dd small { display: block; color: var(--tinta-tenue); font-size: 11px; }
+
+  /* Ecuación */
+  .ecuacion {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-family: var(--f-datos); font-size: 19px; padding: 6px 0; flex-wrap: wrap;
+  }
+  .frac { display: inline-grid; text-align: center; line-height: 1.25; }
+  .frac > span:first-child { border-bottom: 1.5px solid var(--tinta); padding: 0 4px 2px; }
+  .frac > span:last-child { padding: 2px 4px 0; color: var(--ambar); }
+
+  /* Tabla */
+  .estado {
+    font-family: var(--f-datos); font-size: 11px; letter-spacing: 0.04em; text-transform: none;
+    padding: 2px 7px; border: 1px solid currentColor;
+  }
+  .estado.ok { color: var(--verde); }
+  .estado.mal { color: var(--coral); }
+  .tabla-caja { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--f-datos); font-size: 12px; font-variant-numeric: tabular-nums; }
+  th { font-family: var(--f-titulo); font-weight: 500; font-size: 12.5px; letter-spacing: 0.06em; color: var(--tinta-tenue); text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--regla); }
+  th:first-child, td:first-child { text-align: left; }
+  td { padding: 2.5px 4px; text-align: right; border-bottom: 1px dashed rgba(234, 243, 255, 0.1); }
+  tbody tr { cursor: default; }
+  tbody tr:hover, tbody tr.activa { background: rgba(255, 200, 87, 0.14); }
+  td.suma { color: var(--verde); }
+  .nota { margin: 0; font-size: 12px; color: var(--tinta-tenue); }
+  .nota code { font-family: var(--f-datos); font-size: 11.5px; color: var(--tinta); }
+  .aviso { margin: 0; padding: 10px 12px; border: 1.5px solid var(--coral); color: var(--coral); font-size: 14px; }
+  .cargando { padding: 40px 0; font-family: var(--f-datos); color: var(--tinta-tenue); }
+
+  @media (prefers-reduced-motion: reduce) { .boton { transition: none; } }
+  @media (max-width: 520px) {
+    .simbolos { grid-template-columns: 1fr; }
+    .botones { grid-template-columns: 1fr; }
+  }
+
+  /* Barra superior con enlaces */
+  .barra-sup { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    font-family: var(--f-titulo); font-size: 14px; letter-spacing: .1em; text-transform: uppercase; }
+  .barra-sup a { color: var(--tinta); text-decoration: none; border-bottom: 1px solid var(--regla); padding-bottom: 2px; }
+  .barra-sup a:hover { border-color: var(--ambar); color: var(--ambar); }
+  .barra-sup .enlaces { display: flex; gap: 18px; flex-wrap: wrap; }
+
+  /* Cómo funciona: tres pasos */
+  .pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--regla); background: var(--hoja); }
+  .paso { padding: 16px 18px; border-left: 1px solid var(--regla); display: grid; gap: 6px; align-content: start; }
+  .paso:first-child { border-left: 0; }
+  .paso .num { font-family: var(--f-datos); font-size: 12px; color: var(--ambar); }
+  .paso h3 { margin: 0; font-family: var(--f-titulo); font-weight: 600; font-size: 20px; letter-spacing: .03em; text-transform: uppercase; }
+  .paso p { margin: 0; color: var(--tinta-tenue); font-size: 14px; }
+  .paso code { font-family: var(--f-datos); font-size: 12.5px; color: var(--tinta); }
+  @media (max-width: 860px) { .pasos { grid-template-columns: 1fr; } .paso { border-left: 0; border-top: 1px solid var(--regla); } .paso:first-child { border-top: 0; } }
+
+  /* Botón de la onda de choque */
+  .boton.disparo { grid-column: 1 / -1; background: var(--ambar); color: #0b2343; border-color: var(--ambar); font-size: 16px; padding: 13px 12px; }
+  .boton.disparo:hover { background: #ffd987; color: #0b2343; }
+  .boton.disparo:disabled { opacity: .55; cursor: default; }
+  .dato-onda { margin: 0; font-size: 13px; color: var(--tinta-tenue); }
+  .dato-onda b { color: var(--verde); font-family: var(--f-datos); font-weight: 500; }
+
+  .pie { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--regla); padding-top: 16px; font-size: 13px; color: var(--tinta-tenue); }
+  .pie a { color: var(--tinta); }
+</style>
+</head>
+<body>
+
+<div class="pagina">
+  <nav class="barra-sup" aria-label="Enlaces">
+    <a href="https://pablo8a25.github.io/">← Portafolio de Pablo Ortiz</a>
+    <div class="enlaces">
+      <a href="python/elipse_litotricia.py">Código en Python</a>
+      <a href="https://github.com/pablo8a25/simulador-litotriptor" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </nav>
+
+  <header class="cabecera">
+    <p class="antetitulo">Universidad EIA · Ingeniería Biotecnológica · Geometría analítica</p>
+    <h1>Reflector elipsoidal del litotriptor Dornier HM3</h1>
+    <p class="bajada">El litotriptor rompe cálculos renales sin cirugía usando ondas de choque. Su reflector es parte de una elipse: la chispa nace en un foco y, por la geometría, toda la energía se concentra en el otro foco, donde está el cálculo. Mueve los controles y dispara la onda.</p>
+  </header>
+
+  <section class="pasos" aria-label="Cómo funciona">
+    <div class="paso"><span class="num">01</span><h3>La chispa en F1</h3><p>Un electrodo en el primer foco produce una onda de choque que sale en todas las direcciones.</p></div>
+    <div class="paso"><span class="num">02</span><h3>Rebota en el reflector</h3><p>Cada rayo se refleja según la normal de la elipse: <code>r = d − 2(d·n)n</code>.</p></div>
+    <div class="paso"><span class="num">03</span><h3>Se concentra en F2</h3><p>Como <code>PF1 + PF2 = 2a</code> para todo punto, todos los rayos recorren la misma distancia y llegan juntos al cálculo.</p></div>
+  </section>
+  <div id="raiz"><p class="cargando">Cargando el plano…</p></div>
+
+  <footer class="pie">
+    <span>Proyecto de la clase de Geometría analítica · Universidad EIA · Pablo Ortiz Ochoa, 2026</span>
+    <span>Valores del Dornier HM3: a = 13,8 cm · b = 7,75 cm · <a href="https://pablo8a25.github.io/">Ver más proyectos</a></span>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+"use strict";
+const { useState, useMemo, useRef, useEffect } = React;
+const QUIETO = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const html = htm.bind(React.createElement); // permite escribir HTML dentro de JavaScript
+
+// =====================================================================
+// 1. CONSTANTES (los mismos valores que en elipse_litotricia.py)
+// =====================================================================
+const A_HM3 = 13.8;        // semieje mayor en cm
+const B_HM3 = 7.75;        // semieje menor en cm
+const RAYOS_INICIALES = 8;
+
+// =====================================================================
+// 2. AYUDAS PARA VECTORES (en Python esto lo hace numpy)
+//    Un punto o vector es una lista [x, y].
+// =====================================================================
+const restar = (p, q) => [p[0] - q[0], p[1] - q[1]];
+const producto_punto = (p, q) => p[0] * q[0] + p[1] * q[1]; // np.dot
+const norma = (p) => Math.hypot(p[0], p[1]);                 // np.linalg.norm
+
+// =====================================================================
+// 3. FUNCIONES DE CÁLCULO: misma lógica y mismos nombres que en Python
+// =====================================================================
+function calcular_elementos(a, b) {
+  if (b >= a) return null;                 // en Python: return None
+  const c = Math.sqrt(a ** 2 - b ** 2);
+  return {
+    a, b, c,
+    e: c / a,
+    F1: [-c, 0], F2: [c, 0],
+    V1: [-a, 0], V2: [a, 0],
+    B1: [0, b], B2: [0, -b],
+    directriz: a ** 2 / c,
+    lado_recto: 2 * b ** 2 / a,
+  };
+}
+
+function punto_de_choque(a, b, foco, angulo) {
+  const ux = Math.cos(angulo), uy = Math.sin(angulo);
+  const [fx, fy] = foco;
+  const A = ux ** 2 / a ** 2 + uy ** 2 / b ** 2;
+  const B = 2 * (fx * ux / a ** 2 + fy * uy / b ** 2);
+  const C = fx ** 2 / a ** 2 + fy ** 2 / b ** 2 - 1;
+  const s = (-B + Math.sqrt(B ** 2 - 4 * A * C)) / (2 * A);
+  return [fx + s * ux, fy + s * uy];
+}
+
+function vector_normal(a, b, punto) {
+  const [x, y] = punto;
+  const normal = [2 * x / a ** 2, 2 * y / b ** 2];
+  const largo = norma(normal);
+  return [normal[0] / largo, normal[1] / largo];
+}
+
+function reflejar_rayo(direccion, normal) {
+  // r = d - 2 (d · n) n
+  const k = 2 * producto_punto(direccion, normal);
+  return [direccion[0] - k * normal[0], direccion[1] - k * normal[1]];
+}
+
+function trazar_rayos(elem, n_rayos) {
+  const { a, b, c, F1, F2 } = elem;
+  const angulo_borde = Math.atan2(b, c);
+  const abertura = 2 * Math.PI - 2 * angulo_borde;
+  const rayos = [];
+  for (let k = 0; k < n_rayos; k++) {
+    const angulo = angulo_borde + abertura * (k + 0.5) / n_rayos;
+    const P = punto_de_choque(a, b, F1, angulo);
+    const PF1_vec = restar(P, F1);
+    const d = [PF1_vec[0] / norma(PF1_vec), PF1_vec[1] / norma(PF1_vec)];
+    const n = vector_normal(a, b, P);
+    const r = reflejar_rayo(d, n);
+    const s = producto_punto(restar(F2, P), r);
+    const fin = [P[0] + s * r[0], P[1] + s * r[1]];
+    const fallo = norma(restar(fin, F2));
+    const PF1 = norma(restar(P, F1));
+    const PF2 = norma(restar(P, F2));
+    rayos.push({ P, normal: n, fin, PF1, PF2, suma: PF1 + PF2, fallo });
+  }
+  return rayos;
+}
+
+// =====================================================================
+// 4. TEXTO Y FORMATO
+// =====================================================================
+const fmt = (x, dec = 2) => x.toFixed(dec).replace("-", "−");
+const numero_corto = (x) => x.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+
+// =====================================================================
+// 5. DIBUJO DEL PLANO (SVG)
+// =====================================================================
+const COLOR = {
+  hoja: "#11457c", tinta: "#eaf3ff", tenue: "#a9c4e2", ambar: "#ffc857", coral: "#ff8a7a",
+  verde: "#7ee0a1", violeta: "#cdb4ff", rojo: "#ff5d5d", normal: "#9fb9d6",
+};
+const MONO = "'IBM Plex Mono', Consolas, monospace";
+const COND = "'Barlow Condensed', 'Arial Narrow', sans-serif";
+const ANCHO = 1040, ALTO = 760;
+const AREA = { x: 30, y: 30, w: 980, h: 600 };     // zona del dibujo
+const CAJETIN = { x: 30, y: 630, w: 980, h: 100 }; // rótulo del plano
+
+// Convierte cm a píxeles con la MISMA escala en x y en y (como aspect equal)
+function calcular_vista(elem, a, b) {
+  let limite_x, y_arriba, y_abajo;
+  if (elem) {
+    limite_x = Math.min(1.12 * Math.max(a, elem.directriz), 2.5 * a);
+    y_arriba = 1.6 * b;
+    y_abajo = -1.8 * b;
+  } else {
+    limite_x = 1.12 * Math.max(a, b);
+    y_arriba = limite_x * 0.6;
+    y_abajo = -limite_x * 0.6;
+  }
+  const k = Math.min(AREA.w / (2 * limite_x), AREA.h / (y_arriba - y_abajo)); // píxeles por cm
+  const cy = (y_arriba + y_abajo) / 2;
+  const X = (x) => AREA.x + AREA.w / 2 + k * x;
+  const Y = (y) => AREA.y + AREA.h / 2 - k * (y - cy);
+  const medio_x = AREA.w / 2 / k, medio_y = AREA.h / 2 / k;
+  return { k, X, Y, xMin: -medio_x, xMax: medio_x, yMin: cy - medio_y, yMax: cy + medio_y };
+}
+
+function Texto({ x, y, children, color = COLOR.tinta, size = 13, anchor = "middle", family = MONO, weight = 400, rotar = 0, halo = true, espaciado = 0 }) {
+  return html`<text x=${x} y=${y} fill=${color} fontSize=${size} fontFamily=${family} fontWeight=${weight}
+    textAnchor=${anchor} dominantBaseline="middle" letterSpacing=${espaciado}
+    stroke=${halo ? COLOR.hoja : "none"} strokeWidth=${halo ? 5 : 0} strokeLinejoin="round" paintOrder="stroke"
+    transform=${rotar ? "rotate(" + rotar + " " + x + " " + y + ")" : undefined}>${children}</text>`;
+}
+
+function Marco() {
+  const partes = [];
+  partes.push(html`<rect key="ext" x="10" y="10" width="1020" height="740" fill="none" stroke=${COLOR.tinta} strokeWidth="1.5"/>`);
+  partes.push(html`<rect key="int" x="30" y="30" width="980" height="700" fill="none" stroke=${COLOR.tinta} strokeWidth="1.2"/>`);
+  partes.push(html`<line key="div" x1="30" x2="1010" y1=${CAJETIN.y} y2=${CAJETIN.y} stroke=${COLOR.tinta} strokeWidth="1.2"/>`);
+  // Zonas del plano: números arriba/abajo y letras a los lados (como en una hoja de dibujo técnico)
+  const columnas = 8, filas = 6;
+  for (let i = 0; i < columnas; i++) {
+    const x = 30 + (980 / columnas) * (i + 0.5);
+    partes.push(html`<${Texto} key=${"za" + i} x=${x} y=${20.5} size=${11} family=${COND} color=${COLOR.tenue} halo=${false}>${i + 1}<//>`);
+    partes.push(html`<${Texto} key=${"zb" + i} x=${x} y=${740.5} size=${11} family=${COND} color=${COLOR.tenue} halo=${false}>${i + 1}<//>`);
+    if (i > 0) {
+      const xl = 30 + (980 / columnas) * i;
+      partes.push(html`<line key=${"ta" + i} x1=${xl} x2=${xl} y1="10" y2="30" stroke=${COLOR.tenue} strokeWidth="0.8"/>`);
+      partes.push(html`<line key=${"tb" + i} x1=${xl} x2=${xl} y1="730" y2="750" stroke=${COLOR.tenue} strokeWidth="0.8"/>`);
+    }
+  }
+  for (let j = 0; j < filas; j++) {
+    const y = 30 + (700 / filas) * (j + 0.5);
+    const letra = "ABCDEF"[j];
+    partes.push(html`<${Texto} key=${"zi" + j} x=${20} y=${y} size=${11} family=${COND} color=${COLOR.tenue} halo=${false}>${letra}<//>`);
+    partes.push(html`<${Texto} key=${"zd" + j} x=${1020} y=${y} size=${11} family=${COND} color=${COLOR.tenue} halo=${false}>${letra}<//>`);
+    if (j > 0) {
+      const yl = 30 + (700 / filas) * j;
+      partes.push(html`<line key=${"ti" + j} x1="10" x2="30" y1=${yl} y2=${yl} stroke=${COLOR.tenue} strokeWidth="0.8"/>`);
+      partes.push(html`<line key=${"td" + j} x1="1010" x2="1030" y1=${yl} y2=${yl} stroke=${COLOR.tenue} strokeWidth="0.8"/>`);
+    }
+  }
+  return html`<g>${partes}</g>`;
+}
+
+function Cuadricula({ v }) {
+  const partes = [];
+  const cada = v.k > 45 ? 1 : 5; // cada cuántos cm se escribe un número
+  for (let x = Math.ceil(v.xMin); x <= Math.floor(v.xMax); x++) {
+    const mayor = x % 5 === 0;
+    partes.push(html`<line key=${"gx" + x} x1=${v.X(x)} x2=${v.X(x)} y1=${AREA.y} y2=${AREA.y + AREA.h}
+      stroke=${COLOR.tinta} strokeOpacity=${mayor ? 0.2 : 0.075} strokeWidth="1"/>`);
+    if (x % cada === 0) {
+      partes.push(html`<${Texto} key=${"nx" + x} x=${v.X(x)} y=${AREA.y + AREA.h - 11} size=${11} color=${COLOR.tenue}>${fmt(x, 0)}<//>`);
+    }
+  }
+  for (let y = Math.ceil(v.yMin); y <= Math.floor(v.yMax); y++) {
+    const mayor = y % 5 === 0;
+    partes.push(html`<line key=${"gy" + y} x1=${AREA.x} x2=${AREA.x + AREA.w} y1=${v.Y(y)} y2=${v.Y(y)}
+      stroke=${COLOR.tinta} strokeOpacity=${mayor ? 0.2 : 0.075} strokeWidth="1"/>`);
+    if (y % cada === 0 && y !== 0) {
+      partes.push(html`<${Texto} key=${"ny" + y} x=${AREA.x + 8} y=${v.Y(y)} size=${11} anchor="start" color=${COLOR.tenue}>${fmt(y, 0)}<//>`);
+    }
+  }
+  // Ejes x e y como líneas de centro (raya-punto), convención de dibujo técnico
+  partes.push(html`<line key="ejex" x1=${AREA.x} x2=${AREA.x + AREA.w} y1=${v.Y(0)} y2=${v.Y(0)} stroke=${COLOR.tinta} strokeOpacity="0.7" strokeWidth="1" strokeDasharray="16 4 2 4"/>`);
+  partes.push(html`<line key="ejey" x1=${v.X(0)} x2=${v.X(0)} y1=${AREA.y} y2=${AREA.y + AREA.h} stroke=${COLOR.tinta} strokeOpacity="0.7" strokeWidth="1" strokeDasharray="16 4 2 4"/>`);
+  partes.push(html`<${Texto} key="tx" x=${AREA.x + AREA.w - 12} y=${AREA.y + AREA.h - 30} size=${12} anchor="end" family=${COND} color=${COLOR.tenue} espaciado=${1}>x (cm)<//>`);
+  partes.push(html`<${Texto} key="ty" x=${AREA.x + 12} y=${AREA.y + 16} size=${12} anchor="start" family=${COND} color=${COLOR.tenue} espaciado=${1}>y (cm)<//>`);
+  return html`<g>${partes}</g>`;
+}
+
+function puntos_elipse(a, b, t0, t1, v) {
+  const pts = [];
+  for (let i = 0; i <= 240; i++) {
+    const t = t0 + (t1 - t0) * i / 240;
+    pts.push(v.X(a * Math.cos(t)).toFixed(2) + "," + v.Y(b * Math.sin(t)).toFixed(2));
+  }
+  return pts.join(" ");
+}
+
+function CotaH({ x1, x2, y, desde1, desde2, texto }) {
+  return html`<g>
+    <line x1=${x1} x2=${x1} y1=${desde1} y2=${y + 7} stroke=${COLOR.tenue} strokeWidth="0.8"/>
+    <line x1=${x2} x2=${x2} y1=${desde2} y2=${y + 7} stroke=${COLOR.tenue} strokeWidth="0.8"/>
+    <line x1=${x1} x2=${x2} y1=${y} y2=${y} stroke=${COLOR.tinta} strokeWidth="1" markerStart="url(#flecha)" markerEnd="url(#flecha)"/>
+    <${Texto} x=${(x1 + x2) / 2} y=${y} size=${12.5}>${texto}<//>
+  </g>`;
+}
+
+function CotaV({ x, y1, y2, desde, texto }) {
+  return html`<g>
+    <line x1=${desde} x2=${x + 7} y1=${y1} y2=${y1} stroke=${COLOR.tenue} strokeWidth="0.8"/>
+    <line x1=${desde} x2=${x + 7} y1=${y2} y2=${y2} stroke=${COLOR.tenue} strokeWidth="0.8"/>
+    <line x1=${x} x2=${x} y1=${y1} y2=${y2} stroke=${COLOR.tinta} strokeWidth="1" markerStart="url(#flecha)" markerEnd="url(#flecha)"/>
+    <${Texto} x=${x} y=${(y1 + y2) / 2} size=${12.5} rotar=${-90}>${texto}<//>
+  </g>`;
+}
+
+function Dibujo({ elem, rayos, v, resaltado }) {
+  const { a, b, c, F1, F2, directriz: d } = elem;
+  const medio_lado = elem.lado_recto / 2;
+  const partes = [];
+
+  // Directrices x = ±a²/c (punteadas)
+  [-d, d].forEach((x, i) => {
+    if (x < v.xMin || x > v.xMax) return;
+    partes.push(html`<line key=${"dir" + i} x1=${v.X(x)} x2=${v.X(x)} y1=${AREA.y} y2=${AREA.y + AREA.h}
+      stroke=${COLOR.verde} strokeWidth="1.8" strokeDasharray="2 6" strokeLinecap="round"/>`);
+    partes.push(html`<${Texto} key=${"dirt" + i} x=${v.X(x) + (x < 0 ? 8 : -8)} y=${v.Y(1.35 * b)} anchor=${x < 0 ? "start" : "end"}
+      color=${COLOR.verde} size=${12.5}>${"x = " + fmt(x)}<//>`);
+  });
+  if (d > v.xMax) {
+    partes.push(html`<${Texto} key="dirfuera" x=${AREA.x + 40} y=${AREA.y + 44} anchor="start" color=${COLOR.verde} size=${12.5}>
+      ${"Directrices fuera de la vista: x = ±" + fmt(d)}<//>`);
+  }
+
+  // Rayos: incidente (F1 → P), normal en P y reflejado (P → F2)
+  rayos.forEach((r, i) => {
+    const activo = resaltado === null || resaltado === i;
+    const op = activo ? 1 : 0.14;
+    const grueso = resaltado === i ? 2.6 : 1.4;
+    const punta = [r.P[0] - 0.12 * a * r.normal[0], r.P[1] - 0.12 * a * r.normal[1]];
+    partes.push(html`<g key=${"rayo" + i} opacity=${op}>
+      <line x1=${v.X(F1[0])} y1=${v.Y(F1[1])} x2=${v.X(r.P[0])} y2=${v.Y(r.P[1])} stroke=${COLOR.ambar} strokeWidth=${grueso}/>
+      <line x1=${v.X(r.P[0])} y1=${v.Y(r.P[1])} x2=${v.X(r.fin[0])} y2=${v.Y(r.fin[1])} stroke=${COLOR.coral} strokeWidth=${grueso}/>
+      <line x1=${v.X(r.P[0])} y1=${v.Y(r.P[1])} x2=${v.X(punta[0])} y2=${v.Y(punta[1])} stroke=${COLOR.normal} strokeWidth="1.1" strokeDasharray="5 3"/>
+      <circle cx=${v.X(r.P[0])} cy=${v.Y(r.P[1])} r="3.4" fill=${COLOR.ambar}/>
+      ${resaltado === i ? html`<${Texto} x=${v.X(r.P[0]) + (r.P[1] >= 0 ? -14 : -14)} y=${v.Y(r.P[1]) + (r.P[1] >= 0 ? -14 : 14)} anchor="end" color=${COLOR.ambar} size=${12.5}>${"P" + (i + 1)}<//>` : null}
+    </g>`);
+  });
+
+  // Elipse: mitad izquierda = reflector real (gruesa), mitad derecha punteada
+  partes.push(html`<polyline key="resto" points=${puntos_elipse(a, b, -Math.PI / 2, Math.PI / 2, v)} fill="none"
+    stroke=${COLOR.tinta} strokeOpacity="0.85" strokeWidth="1.6" strokeDasharray="9 6"/>`);
+  partes.push(html`<polyline key="reflector" points=${puntos_elipse(a, b, Math.PI / 2, 3 * Math.PI / 2, v)} fill="none"
+    stroke=${COLOR.tinta} strokeWidth="5" strokeLinecap="butt"/>`);
+
+  // Lado recto: segmentos verticales por cada foco
+  [-c, c].forEach((x, i) => {
+    partes.push(html`<line key=${"lr" + i} x1=${v.X(x)} x2=${v.X(x)} y1=${v.Y(-medio_lado)} y2=${v.Y(medio_lado)}
+      stroke=${COLOR.violeta} strokeWidth="3"/>`);
+  });
+  partes.push(html`<${Texto} key="lrt1" x=${v.X(c) + 44} y=${v.Y(medio_lado) - 30} color=${COLOR.violeta} size=${12.5}>lado recto<//>`);
+  partes.push(html`<${Texto} key="lrt2" x=${v.X(c) + 44} y=${v.Y(medio_lado) - 14} color=${COLOR.violeta} size=${12.5}>${fmt(elem.lado_recto) + " cm"}<//>`);
+
+  // Cotas (medidas) como en un plano: 2c, 2a y 2b
+  const yAbajo = v.Y(-b);
+  partes.push(html`<${CotaH} key="cota2c" x1=${v.X(-c)} x2=${v.X(c)} y=${yAbajo + 36}
+    desde1=${v.Y(-medio_lado) + 5} desde2=${v.Y(-medio_lado) + 5} texto=${"2c = " + fmt(2 * c)}/>`);
+  partes.push(html`<${CotaH} key="cota2a" x1=${v.X(-a)} x2=${v.X(a)} y=${yAbajo + 68}
+    desde1=${v.Y(0) + 9} desde2=${v.Y(0) + 9} texto=${"2a = " + fmt(2 * a)}/>`);
+  partes.push(html`<${CotaV} key="cota2b" x=${v.X(a) + 30} y1=${v.Y(b)} y2=${v.Y(-b)} desde=${v.X(0) + 9} texto=${"2b = " + fmt(2 * b)}/>`);
+
+  // Vértices (cuadrados) y covértices (rombos)
+  [elem.V1, elem.V2].forEach((p, i) => {
+    partes.push(html`<rect key=${"v" + i} x=${v.X(p[0]) - 5.5} y=${v.Y(p[1]) - 5.5} width="11" height="11" fill=${COLOR.tinta}/>`);
+  });
+  [elem.B1, elem.B2].forEach((p, i) => {
+    const x = v.X(p[0]), y = v.Y(p[1]);
+    partes.push(html`<polygon key=${"b" + i} points=${[x, y - 7, x + 7, y, x, y + 7, x - 7, y].join(" ")} fill=${COLOR.tinta}/>`);
+  });
+  partes.push(html`<${Texto} key="tv1" x=${v.X(-a) - 12} y=${v.Y(0) - 15} anchor="end" family=${COND} size=${15} weight=${600}>V1<//>`);
+  partes.push(html`<${Texto} key="tv2" x=${v.X(a) + 6} y=${v.Y(0) - 15} anchor="start" family=${COND} size=${15} weight=${600}>V2<//>`);
+  partes.push(html`<${Texto} key="tb1" x=${v.X(0) + 12} y=${v.Y(b) - 14} anchor="start" family=${COND} size=${15} weight=${600}>B1<//>`);
+  partes.push(html`<${Texto} key="tb2" x=${v.X(0) + 12} y=${v.Y(-b) + 15} anchor="start" family=${COND} size=${15} weight=${600}>B2<//>`);
+
+  // Focos
+  partes.push(html`<circle key="f1" cx=${v.X(F1[0])} cy=${v.Y(0)} r="7.5" fill=${COLOR.rojo} stroke=${COLOR.tinta} strokeWidth="2"/>`);
+  partes.push(html`<circle key="f2" cx=${v.X(F2[0])} cy=${v.Y(0)} r="7.5" fill=${COLOR.rojo} stroke=${COLOR.tinta} strokeWidth="2"/>`);
+  partes.push(html`<${Texto} key="tf1" x=${v.X(F1[0]) - 12} y=${v.Y(0) + 24} anchor="end" family=${COND} size=${15} weight=${600}>F1 · electrodo<//>`);
+  partes.push(html`<${Texto} key="tf2" x=${v.X(F2[0]) + 12} y=${v.Y(0) + 24} anchor="start" family=${COND} size=${15} weight=${600}>F2 · cálculo<//>`);
+
+  return html`<g>${partes}</g>`;
+}
+
+// ---------------------------------------------------------------------
+// Onda de choque animada.
+// s = distancia (cm) que ha recorrido la onda desde F1.
+//  - Antes de rebotar, el frente es un círculo de radio s con centro en F1.
+//  - Después de rebotar, el frente es un círculo de radio 2a − s con centro
+//    en F2 (porque PF1 + PF2 = 2a): se cierra sobre el cálculo.
+//  - Cada rayo lleva un pulso; todos recorren 2a y llegan juntos a F2.
+// ---------------------------------------------------------------------
+function arco(cx, cy, r, ang0, ang1, v) {
+  const pts = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = ang0 + (ang1 - ang0) * i / 120;
+    pts.push(v.X(cx + r * Math.cos(t)).toFixed(1) + "," + v.Y(cy + r * Math.sin(t)).toFixed(1));
+  }
+  return pts.join(" ");
+}
+
+function posicion_en_rayo(F1, r, s) {
+  // Punto a distancia s recorriendo F1 → P → F2
+  if (s <= r.PF1) {
+    const d = [(r.P[0] - F1[0]) / r.PF1, (r.P[1] - F1[1]) / r.PF1];
+    return [F1[0] + d[0] * s, F1[1] + d[1] * s];
+  }
+  const largo = norma(restar(r.fin, r.P)) || 1;
+  const dir = [(r.fin[0] - r.P[0]) / largo, (r.fin[1] - r.P[1]) / largo];
+  const t = Math.min(s - r.PF1, largo);
+  return [r.P[0] + dir[0] * t, r.P[1] + dir[1] * t];
+}
+
+function OndaChoque({ elem, rayos, v, s }) {
+  const { a, b, c, F1, F2 } = elem;
+  const L = 2 * a;
+  const borde = Math.atan2(b, c);
+  const interior = puntos_elipse(a, b, 0, 2 * Math.PI, v);
+  const partes = [];
+
+  // Frentes de onda (recortados al interior de la elipse)
+  const frentes = [];
+  if (s > 0 && s < a + c) {
+    frentes.push(html`<polyline key="inc" points=${arco(F1[0], 0, s, borde, 2 * Math.PI - borde, v)} fill="none"
+      stroke=${COLOR.ambar} strokeWidth="3" strokeOpacity="0.85"/>`);
+  }
+  if (s > a - c && s < L) {
+    frentes.push(html`<polyline key="ref" points=${arco(F2[0], 0, L - s, Math.PI - borde, Math.PI + borde, v)} fill="none"
+      stroke=${COLOR.coral} strokeWidth="3" strokeOpacity="0.9"/>`);
+  }
+  partes.push(html`<defs key="defs"><clipPath id="interior-elipse"><polygon points=${interior}/></clipPath></defs>`);
+  partes.push(html`<g key="frentes" clipPath="url(#interior-elipse)">${frentes}</g>`);
+
+  // Pulsos sobre cada rayo
+  if (s < L) {
+    rayos.forEach((r, i) => {
+      const p = posicion_en_rayo(F1, r, s);
+      const color = s <= r.PF1 ? COLOR.ambar : COLOR.coral;
+      partes.push(html`<g key=${"pulso" + i}>
+        <circle cx=${v.X(p[0])} cy=${v.Y(p[1])} r="9" fill=${color} fillOpacity="0.25"/>
+        <circle cx=${v.X(p[0])} cy=${v.Y(p[1])} r="4" fill="#ffffff"/>
+      </g>`);
+    });
+  }
+
+  // Impacto en el cálculo (F2)
+  if (s >= L) {
+    const k = Math.min(1, (s - L) / (0.35 * L));
+    const x = v.X(F2[0]), y = v.Y(0);
+    partes.push(html`<g key="impacto" opacity=${1 - k * 0.85}>
+      <circle cx=${x} cy=${y} r=${12 + 70 * k} fill="none" stroke="#ffffff" strokeWidth=${3 - 2 * k}/>
+      <circle cx=${x} cy=${y} r=${8 + 36 * k} fill=${COLOR.ambar} fillOpacity=${0.45 * (1 - k)}/>
+      ${[0, 1, 2, 3, 4, 5, 6, 7].map((j) => {
+        const ang = j * Math.PI / 4 + 0.3;
+        const r1 = 14 + 30 * k, r2 = 22 + 52 * k;
+        return html`<line key=${"frag" + j} x1=${x + r1 * Math.cos(ang)} y1=${y + r1 * Math.sin(ang)}
+          x2=${x + r2 * Math.cos(ang)} y2=${y + r2 * Math.sin(ang)} stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round"/>`;
+      })}
+      <${Texto} x=${x} y=${y - 58 - 18 * k} family=${COND} size=${17} weight=${600} color=${COLOR.ambar} espaciado=${1}>¡IMPACTO EN EL CÁLCULO!<//>
+    </g>`);
+  }
+  return html`<g>${partes}</g>`;
+}
+
+function AvisoPlano({ a, b }) {
+  const cx = AREA.x + AREA.w / 2, cy = AREA.y + AREA.h / 2;
+  return html`<g>
+    <rect x=${cx - 290} y=${cy - 70} width="580" height="140" fill=${COLOR.hoja} stroke=${COLOR.coral} strokeWidth="2"/>
+    <${Texto} x=${cx} y=${cy - 30} color=${COLOR.coral} family=${COND} size=${22} weight=${600} espaciado=${1}>${"ATENCIÓN: b = " + fmt(b) + " ≥ a = " + fmt(a)}<//>
+    <${Texto} x=${cx} y=${cy + 8} size=${14}>${"Para esta elipse (eje mayor sobre el eje x) se necesita b < a."}<//>
+    <${Texto} x=${cx} y=${cy + 34} size=${14} color=${COLOR.tenue}>${"Mueve los sliders o pulsa «Valores HM3»."}<//>
+  </g>`;
+}
+
+function Cajetin({ a, b, elem }) {
+  const { x, y, h } = CAJETIN;
+  const anchos = [230, 330, 240, 180];
+  const celdas = [
+    ["INSTITUCIÓN", "UNIVERSIDAD EIA", "Ing. Biotecnológica · Geometría"],
+    ["PLANO", "REFLECTOR ELIPSOIDAL · DORNIER HM3", "Corte axial por el eje mayor"],
+    ["PARÁMETROS", "a = " + fmt(a) + "  ·  b = " + fmt(b),
+      elem ? "c = " + fmt(elem.c) + "  ·  e = " + fmt(elem.e, 3) : "b ≥ a: no es elipse válida"],
+    ["UNIDADES · ESCALA", "cm · x = y", "Hoja 1 / 1"],
+  ];
+  const partes = [];
+  let xi = x;
+  celdas.forEach((celda, i) => {
+    if (i > 0) partes.push(html`<line key=${"cl" + i} x1=${xi} x2=${xi} y1=${y} y2=${y + h} stroke=${COLOR.tinta} strokeWidth="1"/>`);
+    partes.push(html`<${Texto} key=${"c0" + i} x=${xi + 14} y=${y + 20} anchor="start" family=${COND} size=${11.5} color=${COLOR.tenue} espaciado=${1.6} halo=${false}>${celda[0]}<//>`);
+    partes.push(html`<${Texto} key=${"c1" + i} x=${xi + 14} y=${y + 50} anchor="start" family=${i === 2 ? MONO : COND} size=${i === 2 ? 15 : 19} weight=${600} halo=${false} espaciado=${i === 2 ? 0 : 0.6}>${celda[1]}<//>`);
+    partes.push(html`<${Texto} key=${"c2" + i} x=${xi + 14} y=${y + 76} anchor="start" family=${i === 2 ? MONO : COND} size=${i === 2 ? 13 : 14} color=${COLOR.tenue} halo=${false}>${celda[2]}<//>`);
+    xi += anchos[i];
+  });
+  return html`<g>${partes}</g>`;
+}
+
+function Plano({ a, b, elem, rayos, resaltado, svgRef, onda }) {
+  const v = calcular_vista(elem, a, b);
+  return html`<svg ref=${svgRef} xmlns="http://www.w3.org/2000/svg" viewBox=${"0 0 " + ANCHO + " " + ALTO}
+      width=${ANCHO} height=${ALTO} role="img"
+      aria-label=${"Plano de la elipse con a = " + fmt(a) + " cm y b = " + fmt(b) + " cm, con focos, rayos y cotas"}>
+    <defs>
+      <clipPath id="zona-dibujo"><rect x=${AREA.x} y=${AREA.y} width=${AREA.w} height=${AREA.h}/></clipPath>
+      <marker id="flecha" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0,1.5 L10,5 L0,8.5 z" fill=${COLOR.tinta}/>
+      </marker>
+    </defs>
+    <rect width=${ANCHO} height=${ALTO} fill=${COLOR.hoja}/>
+    <g clipPath="url(#zona-dibujo)">
+      <${Cuadricula} v=${v}/>
+      ${elem ? html`<${Dibujo} elem=${elem} rayos=${rayos} v=${v} resaltado=${resaltado}/>` : html`<${AvisoPlano} a=${a} b=${b}/>`}
+      ${elem && onda !== null ? html`<${OndaChoque} elem=${elem} rayos=${rayos} v=${v} s=${onda}/>` : null}
+    </g>
+    <${Marco}/>
+    <${Cajetin} a=${a} b=${b} elem=${elem}/>
+  </svg>`;
+}
+
+// =====================================================================
+// 6. PANEL: sliders, botones, simbología, elementos y tabla
+// =====================================================================
+function Control({ id, etiqueta, valor, min, max, paso, decimales, unidad, onCambio }) {
+  return html`<div className="control">
+    <div className="control-fila">
+      <label htmlFor=${id}>${etiqueta}</label>
+      <output htmlFor=${id}>${valor.toFixed(decimales) + (unidad ? " " + unidad : "")}</output>
+    </div>
+    <input id=${id} type="range" min=${min} max=${max} step=${paso} value=${valor}
+      onChange=${(e) => onCambio(parseFloat(e.target.value))}/>
+    <div className="control-limites"><span>${min}</span><span>${max}</span></div>
+  </div>`;
+}
+
+function Muestra({ tipo }) {
+  const linea = (props) => html`<svg width="34" height="14" aria-hidden="true"><line x1="2" x2="32" y1="7" y2="7" ...${props}/></svg>`;
+  switch (tipo) {
+    case "reflector": return linea({ stroke: COLOR.tinta, strokeWidth: 5 });
+    case "resto": return linea({ stroke: COLOR.tinta, strokeWidth: 1.6, strokeDasharray: "7 4" });
+    case "directriz": return linea({ stroke: COLOR.verde, strokeWidth: 2, strokeDasharray: "2 5", strokeLinecap: "round" });
+    case "lado": return linea({ stroke: COLOR.violeta, strokeWidth: 3 });
+    case "incidente": return linea({ stroke: COLOR.ambar, strokeWidth: 2 });
+    case "reflejado": return linea({ stroke: COLOR.coral, strokeWidth: 2 });
+    case "normal": return linea({ stroke: COLOR.normal, strokeWidth: 1.4, strokeDasharray: "5 3" });
+    case "eje": return linea({ stroke: COLOR.tinta, strokeWidth: 1, strokeDasharray: "12 3 2 3" });
+    case "foco": return html`<svg width="34" height="16" aria-hidden="true"><circle cx="17" cy="8" r="6" fill=${COLOR.rojo} stroke=${COLOR.tinta} strokeWidth="1.8"/></svg>`;
+    case "vertice": return html`<svg width="34" height="16" aria-hidden="true"><rect x="7" y="3" width="10" height="10" fill=${COLOR.tinta}/><polygon points="25,1 32,8 25,15 18,8" fill=${COLOR.tinta}/></svg>`;
+    default: return null;
+  }
+}
+
+function Panel(props) {
+  const { a, b, n, setA, setB, setN, elem, rayos, resaltado, setResaltado, onHM3, onGuardar, mensaje, onDisparar, disparando } = props;
+  const todos_ok = rayos.every((r) => Math.abs(r.suma - 2 * a) < 1e-9);
+
+  return html`<aside className="panel">
+    <section className="bloque">
+      <h2>Controles</h2>
+      <${Control} id="slider-a" etiqueta="Semieje mayor a" valor=${a} min=${5} max=${20} paso=${0.05} decimales=${2} unidad="cm" onCambio=${setA}/>
+      <${Control} id="slider-b" etiqueta="Semieje menor b" valor=${b} min=${2} max=${18} paso=${0.05} decimales=${2} unidad="cm" onCambio=${setB}/>
+      <${Control} id="slider-n" etiqueta="Número de rayos" valor=${n} min=${1} max=${20} paso=${1} decimales=${0} unidad="" onCambio=${setN}/>
+      <div className="botones">
+        <button className="boton disparo" type="button" onClick=${onDisparar} disabled=${!elem || disparando}>${disparando ? "Onda en camino…" : "⚡ Disparar onda de choque"}</button>
+        <button className="boton" type="button" onClick=${onHM3}>Valores HM3</button>
+        <button className="boton" type="button" onClick=${onGuardar}>Guardar PNG</button>
+      </div>
+      ${elem ? html`<p className="dato-onda">Cada rayo recorre <b>PF1 + PF2 = 2a = ${(2 * a).toFixed(2)} cm</b>: por eso todos llegan al cálculo al mismo tiempo.</p>` : null}
+      <p className="mensaje" role="status">${mensaje}</p>
+    </section>
+
+    <section className="bloque">
+      <h2>Simbología</h2>
+      <ul className="simbolos">
+        <li><${Muestra} tipo="reflector"/>Reflector real</li>
+        <li><${Muestra} tipo="resto"/>Resto de la elipse</li>
+        <li><${Muestra} tipo="incidente"/>Rayo incidente</li>
+        <li><${Muestra} tipo="reflejado"/>Rayo reflejado</li>
+        <li><${Muestra} tipo="normal"/>Normal en P</li>
+        <li><${Muestra} tipo="directriz"/>Directrices</li>
+        <li><${Muestra} tipo="lado"/>Lado recto</li>
+        <li><${Muestra} tipo="eje"/>Ejes x, y</li>
+        <li><${Muestra} tipo="foco"/>Focos F1, F2</li>
+        <li><${Muestra} tipo="vertice"/>Vértices, covértices</li>
+      </ul>
+    </section>
+
+    ${elem ? html`
+      <section className="bloque">
+        <h2>Elementos de la elipse</h2>
+        <dl className="elementos">
+          <dt><b>c</b> = √(a² − b²)</dt><dd>${fmt(elem.c)} cm</dd>
+          <dt><b>e</b> = c / a</dt><dd>${fmt(elem.e, 3)}</dd>
+          <dt>Focos</dt><dd>F1 (${fmt(-elem.c)}, 0)<small>electrodo</small>F2 (${fmt(elem.c)}, 0)<small>cálculo</small></dd>
+          <dt>Vértices</dt><dd>V1 (${fmt(-a)}, 0)<br/>V2 (${fmt(a)}, 0)</dd>
+          <dt>Covértices</dt><dd>B1 (0, ${fmt(b)})<br/>B2 (0, ${fmt(-b)})</dd>
+          <dt>Directrices <b>x = ±a²/c</b></dt><dd>±${fmt(elem.directriz)} cm</dd>
+          <dt>Lado recto <b>2b²/a</b></dt><dd>${fmt(elem.lado_recto)} cm</dd>
+        </dl>
+      </section>
+
+      <section className="bloque">
+        <h2>Ecuación canónica</h2>
+        <div className="ecuacion" aria-label=${"x al cuadrado sobre " + numero_corto(a ** 2) + " más y al cuadrado sobre " + numero_corto(b ** 2) + " igual a 1"}>
+          <span className="frac"><span>x²</span><span>${numero_corto(a ** 2)}</span></span>
+          <span>+</span>
+          <span className="frac"><span>y²</span><span>${numero_corto(b ** 2)}</span></span>
+          <span>= 1</span>
+        </div>
+      </section>
+
+      <section className="bloque">
+        <h2>
+          <span>Comprobación PF1 + PF2 = 2a = ${(2 * a).toFixed(3)}</span>
+          <span className=${"estado " + (todos_ok ? "ok" : "mal")}>${todos_ok ? "✓ todos = 2a" : "revisar"}</span>
+        </h2>
+        <div className="tabla-caja">
+          <table>
+            <thead><tr><th>Rayo</th><th>PF1</th><th>PF2</th><th>PF1+PF2</th><th>Fallo a F2</th></tr></thead>
+            <tbody onMouseLeave=${() => setResaltado(null)}>
+              ${rayos.map((r, i) => html`<tr key=${i} className=${resaltado === i ? "activa" : ""}
+                  onMouseEnter=${() => setResaltado(i)}
+                  onClick=${() => setResaltado(resaltado === i ? null : i)}>
+                <td>${i + 1}</td><td>${r.PF1.toFixed(3)}</td><td>${r.PF2.toFixed(3)}</td>
+                <td className="suma">${r.suma.toFixed(3)}</td><td>${r.fallo.toExponential(1)}</td>
+              </tr>`)}
+            </tbody>
+          </table>
+        </div>
+        <p className="nota">Pasa el cursor (o toca) una fila para resaltar ese rayo en el plano. «Fallo a F2» es la distancia entre el rayo reflejado y F2: 0 significa que llega exacto.</p>
+      </section>
+    ` : html`
+      <section className="bloque">
+        <h2>Elementos de la elipse</h2>
+        <p className="aviso">No se pueden calcular los elementos porque b ≥ a. Baja b o sube a.</p>
+      </section>
+    `}
+
+    <section className="bloque">
+      <p className="nota">Cálculos con la misma lógica que <code>elipse_litotricia.py</code>: <code>calcular_elementos</code> → <code>punto_de_choque</code> → <code>vector_normal</code> → <code>reflejar_rayo</code> → <code>trazar_rayos</code>.</p>
+    </section>
+  </aside>`;
+}
+
+// =====================================================================
+// 7. GUARDAR PNG (alta resolución, 3 veces el tamaño del plano)
+// =====================================================================
+const promesaDescargas = (window.claude && window.claude.use)
+  ? window.claude.use("downloads").catch(() => null)
+  : Promise.resolve(null);
+
+async function guardar_png(svg, nombre) {
+  const texto = new XMLSerializer().serializeToString(svg);
+  const img = new Image();
+  await new Promise((ok, mal) => {
+    img.onload = ok;
+    img.onerror = mal;
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(texto);
+  });
+  const escala = 3;
+  const lienzo = document.createElement("canvas");
+  lienzo.width = ANCHO * escala;
+  lienzo.height = ALTO * escala;
+  lienzo.getContext("2d").drawImage(img, 0, 0, lienzo.width, lienzo.height);
+  const blob = await new Promise((ok) => lienzo.toBlob(ok, "image/png"));
+
+  const descargas = await promesaDescargas;
+  if (descargas) {
+    await descargas.save({ filename: nombre, data: blob });
+  } else {
+    // Abierto como archivo en el computador: descarga normal del navegador
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(blob);
+    enlace.download = nombre;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+  }
+}
+
+// Protección: si el dibujo fallara con algún valor, se muestra un aviso
+// en vez de dejar la página en blanco. Cuando cambian los valores se intenta de nuevo.
+class Protector extends React.Component {
+  constructor(props) { super(props); this.state = { fallo: false }; }
+  static getDerivedStateFromError() { return { fallo: true }; }
+  componentDidUpdate(antes) {
+    if (this.state.fallo && antes.llave !== this.props.llave) this.setState({ fallo: false });
+  }
+  render() {
+    if (this.state.fallo) {
+      return html`<div className="aviso" style=${{ margin: "16px", display: "grid", gap: "10px" }}>
+        <span>No se pudo dibujar con estos valores.</span>
+        <button className="boton" type="button" onClick=${this.props.reiniciar}>Valores HM3</button>
+      </div>`;
+    }
+    return this.props.children;
+  }
+}
+
+// =====================================================================
+// 8. APLICACIÓN: guarda los valores de los sliders y redibuja al cambiar
+// =====================================================================
+function App() {
+  const [a, setA] = useState(A_HM3);
+  const [b, setB] = useState(B_HM3);
+  const [n, setN] = useState(RAYOS_INICIALES);
+  const [resaltado, setResaltado] = useState(null);
+  const [mensaje, setMensaje] = useState("");
+  const [onda, setOnda] = useState(null); // distancia recorrida por la onda (cm) o null
+  const svgRef = useRef(null);
+  const animacion = useRef(0);
+  const ultimoA = useRef(a);
+  ultimoA.current = a;
+
+  // Lanza la onda: s va de 0 a 2a (llega al cálculo) y un poco más para el destello
+  const disparar = () => {
+    cancelAnimationFrame(animacion.current);
+    const L = 2 * ultimoA.current, total = L * 1.35, duracion = 2600;
+    if (QUIETO) { setOnda(L * 1.05); setTimeout(() => setOnda(null), 1600); return; }
+    const t0 = performance.now();
+    const paso = (t) => {
+      const p = Math.min(1, (t - t0) / duracion);
+      setOnda(p * total);
+      if (p < 1) animacion.current = requestAnimationFrame(paso);
+      else setTimeout(() => setOnda(null), 150);
+    };
+    animacion.current = requestAnimationFrame(paso);
+  };
+  // Se dispara una vez al abrir la página
+  useEffect(() => { const id = setTimeout(disparar, 900); return () => { clearTimeout(id); cancelAnimationFrame(animacion.current); }; }, []);
+
+  // Solo se recalcula cuando cambian a, b o n (por eso va rápido)
+  const elem = useMemo(() => calcular_elementos(a, b), [a, b]);
+  const rayos = useMemo(() => (elem ? trazar_rayos(elem, n) : []), [elem, n]);
+  const marcado = resaltado !== null && resaltado < rayos.length ? resaltado : null;
+
+  const cambiar = (fijar) => (valor) => { fijar(valor); setMensaje(""); };
+
+  const valoresHM3 = () => { setA(A_HM3); setB(B_HM3); setN(RAYOS_INICIALES); setResaltado(null); setMensaje(""); };
+
+  const guardar = async () => {
+    const nombre = "elipse_a" + a.toFixed(2) + "_b" + b.toFixed(2) + ".png";
+    setMensaje("Preparando imagen…");
+    try {
+      await guardar_png(svgRef.current, nombre);
+      setMensaje("Guardada: " + nombre);
+    } catch (error) {
+      setMensaje(error && error.code === "declined" ? "Descarga cancelada." : "No se pudo guardar en esta vista.");
+    }
+  };
+
+  return html`<div className="mesa">
+    <div className="plano">
+      <${Protector} llave=${a + "-" + b + "-" + n} reiniciar=${valoresHM3}>
+        <${Plano} a=${a} b=${b} elem=${elem} rayos=${rayos} resaltado=${marcado} svgRef=${svgRef} onda=${onda}/>
+      <//>
+    </div>
+    <${Protector} llave=${a + "-" + b + "-" + n} reiniciar=${valoresHM3}>
+      <${Panel} a=${a} b=${b} n=${n} setA=${cambiar(setA)} setB=${cambiar(setB)} setN=${cambiar(setN)}
+        elem=${elem} rayos=${rayos} resaltado=${marcado} setResaltado=${setResaltado}
+        onHM3=${valoresHM3} onGuardar=${guardar} mensaje=${mensaje}
+        onDisparar=${disparar} disparando=${onda !== null}/>
+    <//>
+  </div>`;
+}
+
+ReactDOM.createRoot(document.getElementById("raiz")).render(html`<${App}/>`);
+</script>
+
+</body></html>
