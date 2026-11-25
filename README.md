@@ -20,4 +20,4 @@ El litotriptor rompe cálculos renales con ondas de choque. Su reflector es part
 | `python/elipse_litotricia.py` | Programa original en Python (numpy + matplotlib) |
 | `python/captura_python.png` | Resultado del programa en Python |
 
-Proyecto de la clase de Geometría analítica, Universidad EIA. Hecho por Pablo Ortiz Ochoa trabajando con IA (Claude).
+Trabajo en grupo de la clase de Geometría analítica (Universidad EIA, 2026). El simulador web y el programa en Python los hizo Pablo Ortiz Ochoa, trabajando con IA (Claude); sus compañeros prepararon la presentación con estos resultados.
