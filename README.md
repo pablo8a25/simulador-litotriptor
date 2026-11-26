@@ -1,6 +1,6 @@
 # Simulador del litotriptor Dornier HM3
 
-**Ver en línea:** https://pablo8a25.github.io/simulador-litotriptor/
+**Ver en línea:** https://simulador-litotriptor.vercel.app/
 
 El litotriptor rompe cálculos renales con ondas de choque. Su reflector es parte de una elipse: la chispa nace en el foco F1 y, por la propiedad de reflexión de la elipse, toda la onda se concentra en el foco F2, donde está el cálculo.
 
